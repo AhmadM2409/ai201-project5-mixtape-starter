@@ -30,4 +30,9 @@ Routes stay thin: they validate request inputs, catch `ValueError`, and serializ
 
 # Root Cause Analyses
 
-_Entries will be filled in as each bug is reproduced, fixed, and verified._
+## Issue #1 - My listening streak keeps resetting
+
+- **How you reproduced it:** I ran the existing `tests/test_streaks.py::test_streak_increments_on_sunday` regression test. It creates a user, records a Saturday listen on June 15, 2024, then records a Sunday listen on June 16, 2024. Before the fix, the streak stayed at `1` instead of incrementing to `2`.
+- **How you found the root cause:** I traced `POST /songs/<song_id>/listen` in `routes/songs.py` to `streak_service.record_listening_event`, then into `update_listening_streak`. The failing test and the issue report both pointed at a Saturday-to-Sunday transition, so the decisive line was the conditional that only incremented when `days_since_last == 1 and today.weekday() != 6`.
+- **The root cause:** The streak rules say any consecutive calendar day should increment the streak, but the code excluded Sundays because Python `date.weekday()` returns `6` for Sunday. That meant a valid Saturday-to-Sunday listen was treated like a missed-day case and reset the streak to `1`.
+- **Your fix and side-effect check:** I removed the Sunday exclusion so `days_since_last == 1` always increments. I reran the streak tests to check first listens, same-day listens, normal consecutive days, skipped days, and the Sunday boundary.
