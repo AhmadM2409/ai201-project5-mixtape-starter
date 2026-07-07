@@ -1,0 +1,33 @@
+# AI Usage
+
+I used Codex as an AI pair-programming assistant for codebase navigation, tracing route-to-service call chains, and checking edge cases while debugging. Before making code changes, I used it to summarize the README, models, routes, services, seed data, and tests into the codebase map below. During bug work, I used it to compare the expected user reports against the actual service logic and then verified each diagnosis by running the existing tests or small app-context reproduction scripts. I did not rely on AI guesses alone: each fix was checked against the code path, regression tests, and the app/test outputs.
+
+# Codebase Map
+
+## Main Files and Roles
+
+- `app.py`: Flask application factory. It configures SQLAlchemy, registers the `songs`, `playlists`, `users`, and `feed` blueprints, and creates database tables inside the app context.
+- `models.py`: SQLAlchemy data model. It defines `User`, `Song`, `Tag`, `ListeningEvent`, `Rating`, `Playlist`, and `Notification`, plus many-to-many tables for friendships, song tags, and ordered playlist entries.
+- `routes/songs.py`: HTTP layer for song search, song detail, rating, and listening events. It parses request data, calls `search_service`, `notification_service`, or `streak_service`, and formats JSON responses.
+- `routes/playlists.py`: HTTP layer for playlist creation, playlist metadata, playlist song retrieval, and adding songs to playlists. Adding a song delegates to `notification_service.add_to_playlist`.
+- `routes/users.py`: HTTP layer for user profiles, listening streaks, notifications, and marking notifications as read.
+- `routes/feed.py`: HTTP layer for "Friends Listening Now" and general activity feed endpoints.
+- `services/streak_service.py`: Business logic for recording listening events and updating `User.listening_streak` based on calendar-day listening behavior.
+- `services/feed_service.py`: Business logic for retrieving friends' recent listening events and the broader activity feed.
+- `services/search_service.py`: Business logic for song lookup by title or artist, returning `Song.to_dict()` data including tags.
+- `services/notification_service.py`: Business logic for creating notifications, adding songs to playlists, rating songs, retrieving notifications, and marking them read.
+- `services/playlist_service.py`: Business logic for creating playlists and retrieving playlist songs ordered by the `playlist_entries.position` join-table column.
+- `seed_data.py`: Rebuilds the local SQLite database with five users, friendships, tagged songs, listening events, playlists, and example playlist-add notifications.
+- `tests/`: Pytest coverage for streak behavior, search behavior, and playlist retrieval behavior.
+
+## Data Flow Example: Adding a Shared Song to a Playlist
+
+`POST /playlists/<playlist_id>/songs` enters `routes/playlists.py`. The route reads `song_id` and `added_by` from JSON, then calls `notification_service.add_to_playlist(playlist_id, song_id, added_by)`. That service loads the `Song`, `User`, and `Playlist`, appends the song to `playlist.songs` if it is not already present, commits the playlist change, and then calls `create_notification` when the person adding the song is not the original sharer. `create_notification` inserts a `Notification` row for the original sharer. Later, `GET /users/<user_id>/notifications` calls `notification_service.get_notifications`, which queries those rows newest-first and returns `Notification.to_dict()` JSON.
+
+## Organization Patterns
+
+Routes stay thin: they validate request inputs, catch `ValueError`, and serialize responses. The business rules live in `services/`, and service functions directly read and write SQLAlchemy models. The app uses `to_dict()` methods on models for response formatting. Relationship/join-table features matter in several places: friendships drive feed queries, song tags are attached through `song_tags`, and playlist order is stored on the `playlist_entries` association table rather than on `Song` itself.
+
+# Root Cause Analyses
+
+_Entries will be filled in as each bug is reproduced, fixed, and verified._
