@@ -2,6 +2,11 @@
 
 I used Codex as an AI pair-programming assistant for codebase navigation, tracing route-to-service call chains, and checking edge cases while debugging. Before making code changes, I used it to summarize the README, models, routes, services, seed data, and tests into the codebase map below. During bug work, I used it to compare the expected user reports against the actual service logic and then verified each diagnosis by running the existing tests or small app-context reproduction scripts. I did not rely on AI guesses alone: each fix was checked against the code path, regression tests, and the app/test outputs.
 
+# Verification Screenshots
+
+- Passing tests screenshot: `screenshots/project5_tests_passed.png`
+- Git log screenshot: `screenshots/project5_git_log.png`
+
 # Codebase Map
 
 ## Main Files and Roles
